@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en" data-theme="paper" data-size="normal">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f4f1ea" id="themeColorMeta">
+  <meta name="description" content="Sudoku Zen — pure ad-free offline Sudoku with large high-contrast digits, pencil marks, unlimited undo, and a step-by-step human logic coach.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Sudoku Zen">
+  <meta property="og:description" content="Zero ads, pure focus. Guaranteed unique-solution Sudoku with a step-by-step human logic coach.">
+  <meta property="og:url" content="https://peterkuo.github.io/sudoku-zen/">
+  <title>Sudoku Zen</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./sudoku.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <div id="recoveryBar" class="recovery-bar" role="alert" hidden>
+    <span id="recoveryMsg" data-text="recoveryMsg">Something unexpected happened. Your current board may be corrupted.</span>
+    <button id="recoveryBtn" type="button" data-text="recoveryBtn">Reset board</button>
+  </div>
+
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand-line">
+        <strong id="appTitle" data-text="appTitle">Sudoku Zen</strong>
+        <small id="versionMeta" class="version-meta" dir="ltr"><span id="version">v001 · Beta</span> <span class="author-credit">by TaiOne</span></small>
+      </div>
+      <div class="topbar-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <div id="sharedBanner" class="inline-banner" role="status" hidden>
+      <span id="sharedBannerText"></span>
+      <div class="banner-actions">
+        <button id="sharedLoadBtn" type="button" class="btn-primary-sm" data-text="sharedLoad">Load puzzle</button>
+        <button id="sharedKeepBtn" type="button" class="btn-subtle-sm" data-text="sharedKeep">Keep mine</button>
+      </div>
+    </div>
+
+    <section class="workspace" aria-label="Sudoku workspace">
+      <div class="board-column">
+        <div class="status-bar">
+          <label class="diff-label" for="difficulty">
+            <span class="sr-only" data-text="difficulty">Difficulty</span>
+            <select id="difficulty" aria-label="Difficulty">
+              <option value="easy" data-text="easy">Easy</option>
+              <option value="medium" data-text="medium">Medium</option>
+              <option value="hard" data-text="hard">Hard</option>
+              <option value="expert" data-text="expert">Expert</option>
+            </select>
+          </label>
+          <div class="stat-group">
+            <span class="stat-left"><span data-text="remaining">Left</span> <b id="remainingCount" dir="ltr">0</b></span>
+            <button id="pauseBtn" type="button" class="timer-btn" aria-pressed="false">
+              <span id="timerText" dir="ltr">00:00</span>
+              <span id="pauseIcon" aria-hidden="true">❚❚</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="board-wrap">
+          <div id="board" class="board" role="grid" aria-label="9 by 9 Sudoku board"></div>
+          <div id="pausedOverlay" class="board-overlay" hidden>
+            <strong data-text="pausedLabel">Paused</strong>
+            <p data-text="pausedHint">Board hidden while paused. Tap Resume to continue.</p>
+            <button id="resumeBtn" type="button" class="btn-primary" data-text="resume">Resume</button>
+          </div>
+        </div>
+      </div>
+
+      <aside class="control-column">
+        <div id="coachCard" class="coach-card" aria-live="polite">
+          <div class="coach-head">
+            <span class="coach-title" data-text="coachTitle">Logic Coach</span>
+            <span id="coachStage" class="coach-stage" dir="ltr" hidden></span>
+          </div>
+          <p id="coachText" class="coach-text" data-text="coachIdle">Stuck? Tap Hint. I will show you where to look and why—never spoiling the answer first.</p>
+          <div id="coachActions" class="coach-actions" hidden>
+            <button id="coachNextBtn" type="button" class="btn-primary-sm" data-text="coachNext">Explain why</button>
+            <button id="coachApplyBtn" type="button" class="btn-primary-sm" data-text="coachApply" hidden>Apply hint</button>
+            <button id="coachDismissBtn" type="button" class="btn-subtle-sm" data-text="coachDismiss">Hide</button>
+          </div>
+        </div>
+
+        <div class="tool-row" role="toolbar" aria-label="Tools">
+          <button id="undoBtn" type="button" class="tool-btn" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2"/></svg>
+            <span data-text="undo">Undo</span>
+            <small id="undoCount" class="tool-meta" dir="ltr"></small>
+          </button>
+          <button id="eraseBtn" type="button" class="tool-btn">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 4 4 4-9.5 9.5a2 2 0 0 1-1.4.6H5l-1-1v-4.1a2 2 0 0 1 .6-1.4Z"/><path d="M12 20h9"/></svg>
+            <span data-text="erase">Erase</span>
+          </button>
+          <button id="notesBtn" type="button" class="tool-btn" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="m13.5 6.5 4 4"/></svg>
+            <span data-text="notes">Notes</span>
+            <small id="notesState" class="tool-meta" dir="ltr">OFF</small>
+          </button>
+          <button id="hintBtn" type="button" class="tool-btn tool-accent">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.7.5 1.1 1.3 1.2 2.1h4.6c.1-.8.5-1.6 1.2-2.1A6 6 0 0 0 12 3Z"/></svg>
+            <span data-text="hint">Hint</span>
+          </button>
+          <button id="errorsBtn" type="button" class="tool-btn" aria-pressed="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
+            <span data-text="checkErrors">Errors</span>
+            <small id="errorsState" class="tool-meta" dir="ltr">ON</small>
+          </button>
+        </div>
+
+        <div id="numpad" class="numpad" role="group" aria-label="Digits 1 to 9"></div>
+
+        <div class="secondary-row">
+          <button id="newGameBtn" type="button" class="sec-btn btn-new" data-text="newGame">New game</button>
+          <button id="restartBtn" type="button" class="sec-btn" data-text="restart">Restart</button>
+          <button id="shareBtn" type="button" class="sec-btn">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13"/></svg>
+            <span data-text="share">Share</span>
+          </button>
+        </div>
+
+        <div id="confirmBar" class="inline-banner" role="alertdialog" aria-labelledby="confirmText" hidden>
+          <span id="confirmText"></span>
+          <div class="banner-actions">
+            <button id="confirmYesBtn" type="button" class="btn-primary-sm" data-text="confirmYes">Start new</button>
+            <button id="confirmCancelBtn" type="button" class="btn-subtle-sm" data-text="cancel">Cancel</button>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  </main>
+
+  <dialog id="solvedDialog" class="zen-dialog solved-dialog" aria-labelledby="solvedTitle">
+    <h2 id="solvedTitle" data-text="solvedTitle">Well solved!</h2>
+    <p id="solvedBody"></p>
+    <div class="dialog-actions">
+      <button id="solvedShareBtn" type="button" class="sec-btn" data-text="share">Share</button>
+      <button id="solvedNewBtn" type="button" class="btn-primary" data-text="solvedPlayAgain">New puzzle</button>
+      <button id="solvedCloseBtn" type="button" class="sec-btn" data-text="close">Close</button>
+    </div>
+  </dialog>
+
+  <dialog id="helpDialog" class="zen-dialog" aria-labelledby="guide">
+    <form method="dialog" class="dialog-header">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <section class="help-section">
+      <h3 data-text="prefsTitle">Preferences</h3>
+      <div class="pref-grid">
+        <label class="pref-row" for="prefTheme">
+          <span data-text="prefTheme">Appearance</span>
+          <select id="prefTheme">
+            <option value="paper" data-text="themePaper">Paper (Light)</option>
+            <option value="ink" data-text="themeInk">Night (Dark)</option>
+          </select>
+        </label>
+        <label class="pref-row" for="prefFontSize">
+          <span data-text="prefFontSize">Number size</span>
+          <select id="prefFontSize">
+            <option value="normal" data-text="sizeNormal">Comfortable</option>
+            <option value="large" data-text="sizeLarge">Extra large</option>
+          </select>
+        </label>
+        <label class="pref-row" for="prefSameDigit">
+          <span data-text="prefSameDigit">Highlight matching digits</span>
+          <input id="prefSameDigit" type="checkbox" checked>
+        </label>
+        <label class="pref-row" for="prefAutoEraseNotes">
+          <span data-text="prefAutoEraseNotes">Auto-clear notes when placing</span>
+          <input id="prefAutoEraseNotes" type="checkbox" checked>
+        </label>
+      </div>
+    </section>
+
+    <section class="help-section">
+      <h3 data-text="howToTitle">How to play</h3>
+      <p data-rich="howTo1"></p>
+      <p data-rich="howTo2"></p>
+      <p data-rich="howTo3"></p>
+      <p data-rich="howTo4"></p>
+    </section>
+
+    <section class="help-section">
+      <h3 data-text="shortcutsTitle">Keyboard shortcuts</h3>
+      <p data-rich="shortcutsText"></p>
+    </section>
+
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="sudoku-zen.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+
+    <footer class="help-footer">
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+        <a id="moreAppsLink" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a>
+      </div>
+    </footer>
+  </dialog>
+</body>
+</html>
