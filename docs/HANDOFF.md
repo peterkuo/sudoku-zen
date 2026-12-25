@@ -25,7 +25,9 @@
 - 已採用 `webapp-kit` 最新範本建立並補強 R042 署名／清單連結、R034 粗體分段說明、R053 主頁分享、防禦性 `localStorage` 與全域錯誤逃生提示條、零外部 CDN、OG 預覽卡、`#language` 防截字。
 
 ## 共用 webApps.html 與 GitHub 公開 webApps 目錄各自的登記及驗收狀態
-- 待發布流程完成後更新。
+- GitHub 公開目錄 `webApps`：**已收錄並推送 `v138`**（`b76018e4d0d436b4cbcfd326c60513fea75bd693`，共 77 款 App，歸類於 `fun`，`app76`/`summary76` 完整 18 語系，含 `Beta` 低調標籤、雙語產品頁 `about/sudoku-zen/`、`about/zh-tw/sudoku-zen/`、`about/cards/sudoku-zen.svg` 與 `sitemap.xml`）。
+- R044 主站 `sitemap-sync.mjs` 因本機 DNS 目前將 `peterkuo.github.io` 解析至異常 IP（`202.39.62.156`）導致 `preflight-failed`；待本機網路／DNS 恢復或每日補漏排程後，於乾淨 `webApps` 目錄重跑 `node tools/publish.mjs` 即可完成 Sitemap 複驗。
+- 本機 `catalog.local` 與 `webApps.html`：已於交接收尾時呼叫 `catalog.mjs` 同步（實際結果見最終回報）。
 
 ## 本機預覽、測試、建置及發布指令
 ```sh
@@ -47,7 +49,9 @@ node tools/preview.mjs
 - Google Search Console 尚未逐案設定驗證標籤。
 
 ## 已測項目與結果、實機待測項目
-- 自動化測試完成後於最終報告更新。
+- `node --test tools/verify.mjs`：20 / 20 通過（含預設題唯一解、四難度產生器唯一解、邏輯教練推導、R042 署名／無重複 `id`、Beta 雙語、18 語系目錄名、離線單檔零外連資源、SW 快取隔離與 GoatCounter 路徑隔離）。
+- 無頭 Edge（Playwright）：桌面 `1280×800`、手機 `390×844` 與 `offline.html`（`file://`）全數 PASS（0 `console.error`、0 `pageerror`、0 HTTP≥400、0 水平溢位、觸控區均 ≥44px；手機首屏 `scrollW=390`、棋盤底 `499px`、數字鍵 `69×50px` 底 `775px`、次要按鈕列底 `828px` 完整落於 `844px` 內）。
+- 正式站驗收（`8a66eee`）：GitHub Pages 官方部署 `state: "success"`，透過官方 CDN IP `185.199.108.153` 驗證 `index.html`、`version.js`（`v001`）、`offline.html`（102,460 bytes）、`sw.js`、`sudoku.js`、`icons/app-192.png` 全數 HTTP 200。註：本機 ISP DNS 目前將 `peterkuo.github.io` 誤解析至 `202.39.62.156` 導致直連逾時。
 - 實機待測：iPhone Safari 加入主畫面與頂端安全區清晰度、Android Chrome 安裝與觸控手感、長輩實際字級閱讀感受。
 
 ## 已知限制與下一步
