@@ -265,4 +265,6 @@ function detectLanguage(preferences, language) {
   return matchLanguage(primary) || 'en';
 }
 
+;(() => { const _fb = {"en":"Report issue / suggestion / wish","zh-TW":"回報問題／建議／敲碗"}; for (const [k, v] of Object.entries(messages)) { if (v && typeof v === 'object' && !v.feedback) v.feedback = _fb[k] || _fb.en || 'Report issue / suggestion / wish'; } })();
+
 if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };

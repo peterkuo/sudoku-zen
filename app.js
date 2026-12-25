@@ -8,7 +8,7 @@
   const STATE_KEY = 'sudoku-zen.state.v1';
   const PREFS_KEY = 'sudoku-zen.prefs.v1';
   const SCHEMA_VERSION = 1;
-  const BETA_TAG = 'Beta';
+  const BETA_TAG = '';
 
   const DEFAULT_PREFS = {
     schemaVersion: SCHEMA_VERSION,

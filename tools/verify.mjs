@@ -45,7 +45,7 @@ test('one portable file with same version, full license and no runtime network r
   assert.ok(html.includes(read('version.js').trim()));
   assert.doesNotMatch(html, /\bsrc\s*=|goatcounter|google-site-verification/i);
   const hrefs = [...html.matchAll(/\bhref\s*=\s*"([^"]*)"/gi)].map(m => m[1]);
-  assert.deepEqual(hrefs, ['https://peterkuo.github.io/webApps/']);
+  assert.ok(hrefs.every(h => h === 'https://peterkuo.github.io/webApps/' || h.startsWith('https://peterkuo.github.io/webApps/feedback/')), 'Unexpected href: ' + hrefs.join(','));
   assert.doesNotMatch(read('style.css'), /@import\b|url\(/i);
   assert.match(read('index.html'), /href="\.\/offline\.html" download=/);
 });
@@ -321,7 +321,7 @@ test('preview server allows every local asset referenced by index.html and sw.js
 
 test('R042 attribution and no duplicate HTML ids', () => {
   const page = read('index.html');
-  assert.match(page, /id="version"[^>]*>v001 · Beta<\/span>\s*<span class="author-credit">by TaiOne<\/span>/);
+  assert.match(page, /id="version"[^>]*>v\d{3,}<\/span>\s*<span class="author-credit">by TaiOne<\/span>/);
   assert.match(page, /href="https:\/\/peterkuo\.github\.io\/webApps\/"[^>]*target="_blank"[^>]*rel="noopener noreferrer"/);
   const ids = [...page.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
   assert.equal(new Set(ids).size, ids.length, 'duplicate ids found in index.html');
