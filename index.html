@@ -35,7 +35,7 @@
     <header class="topbar">
       <div class="brand-line">
         <strong id="appTitle" data-text="appTitle">Sudoku Zen</strong>
-        <small id="versionMeta" class="version-meta" dir="ltr"><span id="version">v002</span> <span class="author-credit">by TaiOne</span></small>
+        <small id="versionMeta" class="version-meta" dir="ltr"><span id="version">v003</span> <span class="author-credit">by TaiOne</span></small>
       </div>
       <div class="topbar-actions">
         <select id="language" aria-label="Language"></select>
@@ -83,16 +83,24 @@
       </div>
 
       <aside class="control-column">
-        <div id="coachCard" class="coach-card" aria-live="polite">
+        <div id="coachCard" class="coach-card is-idle" aria-live="polite">
           <div class="coach-head">
             <span class="coach-title" data-text="coachTitle">Logic Coach</span>
             <span id="coachStage" class="coach-stage" dir="ltr" hidden></span>
           </div>
-          <p id="coachText" class="coach-text" data-text="coachIdle">Stuck? Tap Hint. I will show you where to look and why—never spoiling the answer first.</p>
+          <p id="coachText" class="coach-text" data-text="coachIdle">Tap Hint for step-by-step logic—no spoilers.</p>
           <div id="coachActions" class="coach-actions" hidden>
             <button id="coachNextBtn" type="button" class="btn-primary-sm" data-text="coachNext">Explain why</button>
             <button id="coachApplyBtn" type="button" class="btn-primary-sm" data-text="coachApply" hidden>Apply hint</button>
             <button id="coachDismissBtn" type="button" class="btn-subtle-sm" data-text="coachDismiss">Hide</button>
+          </div>
+        </div>
+
+        <div id="confirmBar" class="inline-banner" role="alertdialog" aria-labelledby="confirmText" hidden>
+          <span id="confirmText"></span>
+          <div class="banner-actions">
+            <button id="confirmYesBtn" type="button" class="btn-primary-sm" data-text="confirmYes">Start new</button>
+            <button id="confirmCancelBtn" type="button" class="btn-subtle-sm" data-text="cancel">Cancel</button>
           </div>
         </div>
 
@@ -115,35 +123,22 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.7.5 1.1 1.3 1.2 2.1h4.6c.1-.8.5-1.6 1.2-2.1A6 6 0 0 0 12 3Z"/></svg>
             <span data-text="hint">Hint</span>
           </button>
-          <button id="errorsBtn" type="button" class="tool-btn" aria-pressed="true">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
-            <span data-text="checkErrors">Errors</span>
-            <small id="errorsState" class="tool-meta" dir="ltr">ON</small>
-          </button>
         </div>
 
         <div id="numpad" class="numpad" role="group" aria-label="Digits 1 to 9"></div>
 
         <div class="secondary-row">
-          <button id="newGameBtn" type="button" class="sec-btn btn-new" data-text="newGame">New game</button>
+          <button id="newGameBtn" type="button" class="sec-btn" data-text="newGame">New game</button>
           <button id="restartBtn" type="button" class="sec-btn" data-text="restart">Restart</button>
           <button id="shareBtn" type="button" class="sec-btn">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13"/></svg>
             <span data-text="share">Share</span>
           </button>
         </div>
-
-        <div id="confirmBar" class="inline-banner" role="alertdialog" aria-labelledby="confirmText" hidden>
-          <span id="confirmText"></span>
-          <div class="banner-actions">
-            <button id="confirmYesBtn" type="button" class="btn-primary-sm" data-text="confirmYes">Start new</button>
-            <button id="confirmCancelBtn" type="button" class="btn-subtle-sm" data-text="cancel">Cancel</button>
-          </div>
-        </div>
       </aside>
     </section>
 
-    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <div id="toast" class="toast" role="status" aria-live="polite" popover="manual" hidden></div>
   </main>
 
   <dialog id="solvedDialog" class="zen-dialog solved-dialog" aria-labelledby="solvedTitle">
@@ -178,6 +173,10 @@
             <option value="normal" data-text="sizeNormal">Comfortable</option>
             <option value="large" data-text="sizeLarge">Extra large</option>
           </select>
+        </label>
+        <label class="pref-row" for="prefCheckErrors">
+          <span data-text="prefCheckErrors">Highlight conflicts and errors</span>
+          <input id="prefCheckErrors" type="checkbox" checked>
         </label>
         <label class="pref-row" for="prefSameDigit">
           <span data-text="prefSameDigit">Highlight matching digits</span>

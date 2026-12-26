@@ -373,3 +373,61 @@ test('Sudoku generator produces unique-solution boards across all 4 difficulties
   }
   assert.ok(cluesSeen.easy > cluesSeen.hard, `expected easy (${cluesSeen.easy}) > hard (${cluesSeen.hard})`);
 });
+
+test('REVIEW.md fixes: no infinite loop on elimination hints without notes, visible confirmBar & popover toast', () => {
+  const page = read('index.html');
+  assert.match(page, /id="toast"[^>]*popover="manual"/, '#toast must use popover="manual" (R098)');
+  const confirmPos = page.indexOf('id="confirmBar"');
+  const toolRowPos = page.indexOf('class="tool-row"');
+  assert.ok(confirmPos > 0 && toolRowPos > 0 && confirmPos < toolRowPos, '#confirmBar must appear above .tool-row');
+
+  // Construct/find a hard board that reaches a pointing-pair or naked-pair elimination step.
+  let seed = 42;
+  const rng = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  let verifiedElim = false;
+  for (let tries = 0; tries < 25 && !verifiedElim; tries++) {
+    const out = S.generatePuzzle('hard', rng);
+    const work = S.parseGrid(out.puzzle);
+    const sol = S.parseGrid(out.solution);
+    const notes = Array(81).fill(0);
+    for (let steps = 0; steps < 120; steps++) {
+      if (work.indexOf(0) === -1) break;
+      const hint = S.findHumanHint(work, sol, notes);
+      if (hint.action === 'place') {
+        work[hint.cell] = hint.digit;
+        notes[hint.cell] = 0;
+        const bit = 1 << hint.digit;
+        for (const p of S.PEERS[hint.cell]) notes[p] &= ~bit;
+      } else if (hint.action === 'eliminate') {
+        // Simulate applyHint when user had no notes: auto-fill legal candidates & strip eliminated digits.
+        const rawCands = S.getCandidates(work);
+        const mask = hint.digits.reduce((m, d) => m | (1 << d), 0);
+        let changed = 0;
+        for (const idx of hint.elimCells) {
+          const base = notes[idx] || rawCands[idx];
+          const next = base & ~mask;
+          assert.ok(next > 0, 'eliminated notes must remain non-empty');
+          if (next !== notes[idx]) {
+            notes[idx] = next;
+            changed++;
+          }
+        }
+        assert.ok(changed > 0, 'auto-filled elimination must modify at least one cell');
+        const nextHint = S.findHumanHint(work, sol, notes);
+        const sameElim = nextHint.action === 'eliminate' &&
+          nextHint.kind === hint.kind &&
+          JSON.stringify(nextHint.elimCells) === JSON.stringify(hint.elimCells) &&
+          JSON.stringify(nextHint.digits) === JSON.stringify(hint.digits);
+        assert.equal(sameElim, false, 'findHumanHint must not loop on the same elimination step');
+        verifiedElim = true;
+        break;
+      } else {
+        break;
+      }
+    }
+  }
+  assert.equal(verifiedElim, true, 'expected to exercise at least one elimination step without notes');
+});

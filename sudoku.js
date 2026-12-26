@@ -296,12 +296,13 @@
   }
 
   // Build candidate masks taking user-eliminated notes into account only when helpful
-  // (never lets stale user notes hide valid deductions during solving).
-  function applyNoteMasks(baseCands, userNotes) {
+  // (never lets stale or erroneous user notes hide the true solution during solving).
+  function applyNoteMasks(baseCands, userNotes, solution = null) {
     const cands = new Uint16Array(baseCands);
     if (!userNotes) return cands;
     for (let i = 0; i < 81; i++) {
       if (cands[i] && userNotes[i]) {
+        if (solution && (userNotes[i] & (1 << solution[i])) === 0) continue;
         const masked = cands[i] & userNotes[i];
         if (masked) cands[i] = masked;
       }
@@ -615,21 +616,15 @@
     if (grid.indexOf(0) === -1) return { kind: 'solved', action: 'none' };
 
     const rawCands = getCandidates(grid);
-    const step = findNextLogicalStep(grid, rawCands);
-    if (step) {
-      // Skip elimination hints if the player's current notes already removed those digits.
-      if (step.action === 'eliminate' && userNotes) {
-        const effective = applyNoteMasks(rawCands, userNotes);
-        const stillNeeded = step.elimCells.some(idx =>
-          userNotes[idx] && step.digits.some(d => (userNotes[idx] & (1 << d)) !== 0)
-        );
-        if (!stillNeeded) {
-          const singleStep = findNextLogicalStep(grid, effective, { singlesOnly: true });
-          if (singleStep) return singleStep;
-        }
-      }
-      return step;
-    }
+    // 1. Always prefer an immediate single deducible directly from the board.
+    const rawSingle = findNextLogicalStep(grid, rawCands, { singlesOnly: true });
+    if (rawSingle) return rawSingle;
+
+    // 2. Respect valid user note eliminations so already-applied pointing/naked pairs
+    //    advance cleanly to the unlocked single, next elimination, or expert fallback.
+    const effective = userNotes ? applyNoteMasks(rawCands, userNotes, solution) : rawCands;
+    const step = findNextLogicalStep(grid, effective);
+    if (step) return step;
 
     // Fallback for deep expert boards beyond singles/pointing/naked pairs:
     // guide the player to the tightest cell rather than spoiling immediately.

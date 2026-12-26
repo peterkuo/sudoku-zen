@@ -127,6 +127,7 @@
   let givens = S.parseGrid(state.puzzle);
   let solution = S.parseGrid(state.solution);
   let selectedCell = findFirstEmptyCell();
+  let highlightDigit = 0;
   let notesMode = false;
   let paused = false;
   let activeHint = null; // { step, stage: 1|2, elimDone?: boolean }
@@ -190,8 +191,16 @@
     if (!node) return;
     node.textContent = msg;
     node.hidden = false;
+    if (typeof node.showPopover === 'function') {
+      try { if (!node.matches(':popover-open')) node.showPopover(); } catch {}
+    }
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { node.hidden = true; }, 1800);
+    toastTimer = setTimeout(() => {
+      if (typeof node.hidePopover === 'function') {
+        try { if (node.matches(':popover-open')) node.hidePopover(); } catch {}
+      }
+      node.hidden = true;
+    }, 1800);
   }
 
   function applyPrefsToDOM() {
@@ -201,17 +210,16 @@
     if (meta) meta.setAttribute('content', prefs.theme === 'ink' ? '#171c19' : '#f4f1ea');
     el('prefTheme').value = prefs.theme;
     el('prefFontSize').value = prefs.fontSize;
+    el('prefCheckErrors').checked = prefs.checkErrors;
     el('prefSameDigit').checked = prefs.sameDigit;
     el('prefAutoEraseNotes').checked = prefs.autoEraseNotes;
-    el('errorsBtn').setAttribute('aria-pressed', String(prefs.checkErrors));
-    el('errorsState').textContent = prefs.checkErrors ? t('prefOn') : t('prefOff');
   }
 
   // Language setup (mirrors webapp-kit contract)
   const languageSelect = el('language');
   let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
   if (!choice) choice = matchLanguage(safeGet(LANG_KEY));
-  el('version').textContent = `${RELEASE} · ${BETA_TAG}`;
+  el('version').textContent = BETA_TAG ? `${RELEASE} · ${BETA_TAG}` : RELEASE;
   languageSelect.add(new Option('', 'auto'));
   for (const [code, pack] of Object.entries(messages)) {
     languageSelect.add(new Option(pack.name, code));
@@ -237,12 +245,12 @@
       renderRichText(node, t(node.dataset.rich));
     }
     el('notesState').textContent = notesMode ? t('prefOn') : t('prefOff');
-    el('errorsState').textContent = prefs.checkErrors ? t('prefOn') : t('prefOff');
     if (pendingShared) {
       el('sharedBannerText').textContent = t('sharedBanner', { diff: t(pendingShared.difficulty) });
     }
     if (pendingConfirm) {
       el('confirmText').textContent = t(pendingConfirm === 'restart' ? 'confirmRestart' : 'confirmNew');
+      el('confirmYesBtn').textContent = t(pendingConfirm === 'restart' ? 'restart' : 'confirmYes');
     }
     renderCoach();
     renderBoard();
@@ -315,14 +323,16 @@
     const nextBtn = el('coachNextBtn');
     const applyBtn = el('coachApplyBtn');
 
-    card.classList.remove('is-error');
+    card.classList.remove('is-error', 'is-idle');
     if (state.solved) {
+      card.classList.add('is-idle');
       stageEl.hidden = true;
       actionsEl.hidden = true;
       textEl.textContent = t('coachSolved');
       return;
     }
     if (!activeHint) {
+      card.classList.add('is-idle');
       stageEl.hidden = true;
       actionsEl.hidden = true;
       textEl.textContent = t('coachIdle');
@@ -406,16 +416,18 @@
 
   function renderBoard() {
     const conflicts = prefs.checkErrors ? S.getConflicts(state.grid) : new Set();
-    const selVal = selectedCell >= 0 ? state.grid[selectedCell] : 0;
+    const selVal = highlightDigit || (selectedCell >= 0 ? state.grid[selectedCell] : 0);
     const selR = selectedCell >= 0 ? S.ROW_OF[selectedCell] : -1;
     const selC = selectedCell >= 0 ? S.COL_OF[selectedCell] : -1;
     const selB = selectedCell >= 0 ? S.BOX_OF[selectedCell] : -1;
+    const focusIdx = selectedCell >= 0 ? selectedCell : 0;
 
     const hintUnit = new Set();
     const hintBlockers = new Set();
     const hintTargets = new Set();
     const hintElimCells = new Set();
     let hintElimMask = 0;
+    let rawCandsForPreview = null;
 
     if (activeHint && activeHint.step && activeHint.step.action !== 'none') {
       const st = activeHint.step;
@@ -430,6 +442,7 @@
       if (st.elimCells && activeHint.stage >= 2) {
         for (const idx of st.elimCells) hintElimCells.add(idx);
         hintElimMask = (st.digits || []).reduce((m, d) => m | (1 << d), 0);
+        rawCandsForPreview = S.getCandidates(state.grid);
       }
     }
 
@@ -440,7 +453,7 @@
       const isSelected = i === selectedCell;
       const isPeer = selectedCell >= 0 && !isSelected &&
         (S.ROW_OF[i] === selR || S.COL_OF[i] === selC || S.BOX_OF[i] === selB);
-      const isSame = prefs.sameDigit && selVal !== 0 && val === selVal && !isSelected;
+      const isSame = (prefs.sameDigit || highlightDigit !== 0) && selVal !== 0 && val === selVal && !isSelected;
       const isConflict = prefs.checkErrors && conflicts.has(i);
       const isWrong = prefs.checkErrors && !isGiven && val !== 0 && val !== solution[i];
 
@@ -455,26 +468,30 @@
       if (isSelected) node.classList.add('selected');
       if (isConflict) node.classList.add('conflict');
       else if (isWrong) node.classList.add('wrong');
+      node.tabIndex = i === focusIdx ? 0 : -1;
 
       const r = S.ROW_OF[i] + 1;
       const c = S.COL_OF[i] + 1;
       let label = t('cellAria', { r, c });
+      const previewMask = val === 0 && !state.notes[i] && hintElimCells.has(i) && rawCandsForPreview
+        ? rawCandsForPreview[i]
+        : 0;
+      const displayMask = state.notes[i] || previewMask;
       if (val !== 0) {
         node.textContent = String(val);
         label += `, ${val}`;
         if (isGiven) label += `, ${t('givenSuffix')}`;
         if (isConflict || isWrong) label += `, ${t('conflictSuffix')}`;
-      } else if (state.notes[i]) {
+      } else if (displayMask) {
         const grid = document.createElement('div');
         grid.className = 'notes-grid';
-        const mask = state.notes[i];
         const listed = [];
         for (let d = 1; d <= 9; d++) {
           const sp = document.createElement('span');
-          if (mask & (1 << d)) {
+          if (displayMask & (1 << d)) {
             sp.textContent = String(d);
             listed.push(d);
-            if (prefs.sameDigit && selVal === d) sp.classList.add('match-note');
+            if ((prefs.sameDigit || highlightDigit !== 0) && selVal === d) sp.classList.add('match-note');
             if (hintElimCells.has(i) && (hintElimMask & (1 << d))) sp.classList.add('elim-note');
           }
           grid.append(sp);
@@ -493,12 +510,12 @@
   function renderNumpad() {
     const counts = Array(10).fill(0);
     for (let i = 0; i < 81; i++) if (state.grid[i]) counts[state.grid[i]]++;
-    const selVal = selectedCell >= 0 ? state.grid[selectedCell] : 0;
+    const selVal = highlightDigit || (selectedCell >= 0 ? state.grid[selectedCell] : 0);
     for (const item of numKeys) {
       const left = Math.max(0, 9 - counts[item.digit]);
       item.countSpan.textContent = String(left);
       item.btn.classList.toggle('done', left === 0);
-      item.btn.classList.toggle('active-digit', prefs.sameDigit && selVal === item.digit);
+      item.btn.classList.toggle('active-digit', (prefs.sameDigit || highlightDigit !== 0) && selVal === item.digit);
       item.btn.setAttribute('aria-label', t('digitCountAria', { d: item.digit, n: left }));
     }
   }
@@ -513,8 +530,6 @@
     el('undoCount').textContent = undoLen > 0 ? String(undoLen) : '';
     el('notesBtn').setAttribute('aria-pressed', String(notesMode));
     el('notesState').textContent = notesMode ? t('prefOn') : t('prefOff');
-    el('errorsBtn').setAttribute('aria-pressed', String(prefs.checkErrors));
-    el('errorsState').textContent = prefs.checkErrors ? t('prefOn') : t('prefOff');
     const formatted = formatTime(state.elapsedSeconds);
     el('timerText').textContent = formatted;
     el('pauseBtn').setAttribute('aria-label', `${paused ? t('resume') : t('pause')} (${t('timerAria', { time: formatted })})`);
@@ -526,6 +541,7 @@
   function selectCell(idx) {
     if (paused) return;
     selectedCell = idx;
+    highlightDigit = 0;
     renderBoard();
     renderNumpad();
   }
@@ -585,7 +601,14 @@
   function inputDigit(digit) {
     if (paused || state.solved) return;
     if (selectedCell < 0) selectedCell = findFirstEmptyCell();
-    if (givens[selectedCell] !== 0) return;
+    if (givens[selectedCell] !== 0) {
+      highlightDigit = highlightDigit === digit ? 0 : digit;
+      renderBoard();
+      renderNumpad();
+      if (highlightDigit) showToast(t('givenCellHighlight', { d: digit }));
+      return;
+    }
+    highlightDigit = 0;
     if (notesMode) {
       toggleNoteDigit(selectedCell, digit);
     } else {
@@ -606,6 +629,7 @@
     }]);
     state.grid[idx] = 0;
     state.notes[idx] = 0;
+    highlightDigit = 0;
     activeHint = null;
     saveState();
     renderCoach();
@@ -626,6 +650,7 @@
       }
     }
     state.solved = false;
+    highlightDigit = 0;
     activeHint = null;
     saveState();
     renderCoach();
@@ -673,11 +698,16 @@
       showToast(t('coachApplied'));
     } else if (step.action === 'eliminate') {
       const mask = step.digits.reduce((m, d) => m | (1 << d), 0);
+      const rawCands = S.getCandidates(state.grid);
       const batch = [];
+      let autoFilled = false;
       for (const idx of step.elimCells) {
-        if (state.grid[idx] === 0 && (state.notes[idx] & mask)) {
-          const prevNotes = state.notes[idx];
-          const nextNotes = prevNotes & ~mask;
+        if (state.grid[idx] !== 0) continue;
+        const prevNotes = state.notes[idx];
+        const baseNotes = prevNotes || rawCands[idx];
+        const nextNotes = baseNotes & ~mask;
+        if (nextNotes && nextNotes !== prevNotes) {
+          if (!prevNotes) autoFilled = true;
           state.notes[idx] = nextNotes;
           batch.push({ idx, prevVal: 0, nextVal: 0, prevNotes, nextNotes });
         }
@@ -685,7 +715,7 @@
       if (batch.length) {
         pushUndo(batch);
         saveState();
-        showToast(t('coachElimApplied'));
+        showToast(t(autoFilled ? 'coachElimAutoNotes' : 'coachElimApplied'));
       } else {
         showToast(t('coachAppliedNoNotes'));
       }
@@ -703,6 +733,7 @@
     givens = S.parseGrid(state.puzzle);
     solution = S.parseGrid(state.solution);
     selectedCell = findFirstEmptyCell();
+    highlightDigit = 0;
     paused = false;
     activeHint = null;
     pendingConfirm = null;
@@ -715,12 +746,25 @@
   function restartCurrentGame() {
     state = makeGameState(state.puzzle, state.solution, state.difficulty);
     selectedCell = findFirstEmptyCell();
+    highlightDigit = 0;
     paused = false;
     activeHint = null;
     pendingConfirm = null;
     el('confirmBar').hidden = true;
     saveState();
     translate();
+  }
+
+  function showConfirmBar(action) {
+    pendingConfirm = action;
+    el('confirmText').textContent = t(action === 'restart' ? 'confirmRestart' : 'confirmNew');
+    el('confirmYesBtn').textContent = t(action === 'restart' ? 'restart' : 'confirmYes');
+    const bar = el('confirmBar');
+    bar.hidden = false;
+    if (typeof bar.scrollIntoView === 'function') {
+      try { bar.scrollIntoView({ block: 'nearest' }); } catch {}
+    }
+    el('confirmCancelBtn').focus();
   }
 
   function askOrRun(action) {
@@ -730,9 +774,7 @@
       else restartCurrentGame();
       return;
     }
-    pendingConfirm = action;
-    el('confirmText').textContent = t(action === 'restart' ? 'confirmRestart' : 'confirmNew');
-    el('confirmBar').hidden = false;
+    showConfirmBar(action);
   }
 
   function buildShareUrl() {
@@ -744,10 +786,13 @@
     return `${base}${qs}#p=${state.puzzle}&d=${state.difficulty}`;
   }
 
-  async function shareCurrentPuzzle() {
+  async function shareCurrentPuzzle(withResult = false) {
     const url = buildShareUrl();
     const title = t('appTitle');
-    const text = `${title} · ${t(state.difficulty)}`;
+    const includeResult = Boolean(withResult && state.solved);
+    const text = includeResult
+      ? t('shareSolvedText', { diff: t(state.difficulty), time: formatTime(state.elapsedSeconds) })
+      : `${title} · ${t(state.difficulty)}`;
     if (navigator.share) {
       try {
         await navigator.share({ title, text, url });
@@ -756,12 +801,14 @@
         if (err && err.name === 'AbortError') return;
       }
     }
+    const payload = includeResult ? `${text}\n${url}` : url;
+    const copiedMsg = t(includeResult ? 'shareResultCopied' : 'shareCopied');
     try {
-      await navigator.clipboard.writeText(url);
-      showToast(t('shareCopied'));
+      await navigator.clipboard.writeText(payload);
+      showToast(copiedMsg);
     } catch {
       const ta = document.createElement('textarea');
-      ta.value = url;
+      ta.value = payload;
       ta.style.position = 'fixed';
       ta.style.opacity = '0';
       document.body.append(ta);
@@ -769,7 +816,7 @@
       let copied = false;
       try { copied = document.execCommand('copy'); } catch {}
       ta.remove();
-      showToast(copied ? t('shareCopied') : t('shareFailed'));
+      showToast(copied ? copiedMsg : t('shareFailed'));
     }
   }
 
@@ -813,9 +860,7 @@
     if (!hasProgress && !state.solved) {
       startNewGame(nextDiff);
     } else {
-      pendingConfirm = 'new';
-      el('confirmText').textContent = t('confirmNew');
-      el('confirmBar').hidden = false;
+      showConfirmBar('new');
     }
   };
 
@@ -835,12 +880,6 @@
     renderStatus();
   };
   el('hintBtn').onclick = requestHint;
-  el('errorsBtn').onclick = () => {
-    prefs.checkErrors = !prefs.checkErrors;
-    savePrefs();
-    renderBoard();
-    renderStatus();
-  };
   el('coachNextBtn').onclick = () => {
     if (!activeHint) return;
     activeHint.stage = 2;
@@ -857,7 +896,7 @@
   };
   el('newGameBtn').onclick = () => askOrRun('new');
   el('restartBtn').onclick = () => askOrRun('restart');
-  el('shareBtn').onclick = shareCurrentPuzzle;
+  el('shareBtn').onclick = () => shareCurrentPuzzle(false);
   el('confirmYesBtn').onclick = () => {
     if (pendingConfirm === 'restart') restartCurrentGame();
     else startNewGame(el('difficulty').value);
@@ -873,6 +912,7 @@
     givens = S.parseGrid(state.puzzle);
     solution = S.parseGrid(state.solution);
     selectedCell = findFirstEmptyCell();
+    highlightDigit = 0;
     pendingShared = null;
     el('sharedBanner').hidden = true;
     activeHint = null;
@@ -887,7 +927,7 @@
   };
 
   el('help').onclick = () => el('helpDialog').showModal();
-  el('solvedShareBtn').onclick = shareCurrentPuzzle;
+  el('solvedShareBtn').onclick = () => shareCurrentPuzzle(true);
   el('solvedNewBtn').onclick = () => {
     el('solvedDialog').close();
     startNewGame(state.difficulty);
@@ -903,6 +943,11 @@
     prefs.fontSize = el('prefFontSize').value === 'large' ? 'large' : 'normal';
     savePrefs();
     applyPrefsToDOM();
+  };
+  el('prefCheckErrors').onchange = () => {
+    prefs.checkErrors = el('prefCheckErrors').checked;
+    savePrefs();
+    renderBoard();
   };
   el('prefSameDigit').onchange = () => {
     prefs.sameDigit = el('prefSameDigit').checked;
@@ -923,6 +968,7 @@
     givens = S.parseGrid(state.puzzle);
     solution = S.parseGrid(state.solution);
     selectedCell = findFirstEmptyCell();
+    highlightDigit = 0;
     notesMode = false;
     paused = false;
     activeHint = null;
@@ -941,10 +987,16 @@
     const solvedOpen = el('solvedDialog').open;
 
     if (event.key === 'Escape') {
-      if (!helpOpen && !solvedOpen && activeHint) {
-        activeHint = null;
-        renderCoach();
-        renderBoard();
+      if (!helpOpen && !solvedOpen) {
+        if (pendingConfirm) {
+          pendingConfirm = null;
+          el('confirmBar').hidden = true;
+          el('difficulty').value = state.difficulty;
+        } else if (activeHint) {
+          activeHint = null;
+          renderCoach();
+          renderBoard();
+        }
       }
       return;
     }
@@ -963,8 +1015,17 @@
       el('helpDialog').showModal();
       return;
     }
+    if (k.toLowerCase() === 'p') {
+      if (!state.solved) {
+        event.preventDefault();
+        paused = !paused;
+        renderStatus();
+      }
+      return;
+    }
     if (paused) return;
 
+    const inBoard = boardEl.contains(document.activeElement);
     if (k >= '1' && k <= '9') {
       event.preventDefault();
       inputDigit(Number(k));
@@ -981,15 +1042,19 @@
     } else if (k === 'ArrowUp' && selectedCell >= 9) {
       event.preventDefault();
       selectCell(selectedCell - 9);
+      if (inBoard) cellNodes[selectedCell].focus();
     } else if (k === 'ArrowDown' && selectedCell < 72) {
       event.preventDefault();
       selectCell(selectedCell + 9);
+      if (inBoard) cellNodes[selectedCell].focus();
     } else if (k === 'ArrowLeft' && selectedCell % 9 > 0) {
       event.preventDefault();
       selectCell(selectedCell - 1);
+      if (inBoard) cellNodes[selectedCell].focus();
     } else if (k === 'ArrowRight' && selectedCell % 9 < 8) {
       event.preventDefault();
       selectCell(selectedCell + 1);
+      if (inBoard) cellNodes[selectedCell].focus();
     }
   });
 

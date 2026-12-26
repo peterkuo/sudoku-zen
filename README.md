@@ -5,7 +5,7 @@ Pure, ad-free, offline-first Sudoku for phones, tablets, and desktops—featurin
 **Live site:** <https://peterkuo.github.io/sudoku-zen/>
 **Directory:** <https://peterkuo.github.io/webApps/>
 
-> **Status:** `v001 · Beta` — playable first public release (English + Traditional Chinese UI; all 18 public directory names included).
+> **Status:** `v003` — public release (English + Traditional Chinese UI; all 18 public directory names included).
 
 ## Key Features
 
